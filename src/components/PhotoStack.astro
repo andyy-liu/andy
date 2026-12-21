@@ -1,0 +1,262 @@
+---
+import { Image } from "astro:assets";
+import type { Photo } from "../content/site";
+
+interface Props {
+  photos: Photo[];
+}
+const { photos } = Astro.props;
+
+// One shape for every photo. Keep in step with .cards and .card below.
+const WIDTH = 165;
+const HEIGHT = 220;
+---
+
+<div
+  class="stack"
+  data-stack
+  tabindex="0"
+  role="group"
+  aria-roledescription="carousel"
+  aria-label="Photos. Click, swipe, or use the arrow keys to flip through."
+>
+  <div class="cards">
+    {
+      photos.map((p, i) => (
+        <div
+          class="card"
+          data-card
+          data-depth={i}
+          aria-hidden={i === 0 ? "false" : "true"}
+        >
+          <Image
+            src={p.image}
+            alt={p.alt}
+            width={WIDTH}
+            height={HEIGHT}
+            fit="cover"
+            widths={[WIDTH, WIDTH * 2, WIDTH * 3]}
+            sizes={`${WIDTH}px`}
+            loading="eager"
+            draggable="false"
+          />
+        </div>
+      ))
+    }
+  </div>
+  <p class="sr-only" aria-live="polite" data-status></p>
+</div>
+
+<style>
+  .stack {
+    flex: none;
+    width: 232px;
+    touch-action: pan-y; /* horizontal swipes are ours, vertical scroll stays the page's */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    border-radius: 12px;
+  }
+  .cards {
+    position: relative;
+    height: 220px;
+  }
+
+  .card {
+    --x: 0px;
+    --y: 0px;
+    --r: 0deg;
+    --drag-x: 0px;
+    --drag-r: 0deg;
+    --lift: 0px;
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 165px;
+    height: 220px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: #eee;
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 0.08),
+      0 8px 22px rgb(0 0 0 / 0.08);
+    transform: translate(calc(-50% + var(--x) + var(--drag-x)), calc(var(--y) - var(--lift)))
+      rotate(calc(var(--r) + var(--drag-r)));
+    transition:
+      transform 450ms var(--ease-out),
+      box-shadow 200ms ease,
+      opacity 200ms ease;
+    will-change: transform;
+  }
+  .card[data-depth="0"] {
+    z-index: 3;
+    cursor: grab;
+  }
+  .card[data-depth="1"] {
+    --x: 8px;
+    --y: -3px;
+    --r: 4deg;
+    z-index: 2;
+  }
+  .card[data-depth="2"] {
+    --x: -8px;
+    --y: -3px;
+    --r: -5deg;
+    z-index: 1;
+  }
+  /* Photos beyond the third wait, invisible, in the back slot. */
+  .card:not([data-depth="0"]):not([data-depth="1"]):not([data-depth="2"]) {
+    --x: -8px;
+    --y: -3px;
+    --r: -5deg;
+    z-index: 0;
+    opacity: 0;
+  }
+  .card.dragging {
+    transition: box-shadow 200ms ease;
+    cursor: grabbing;
+  }
+  .card.flinging {
+    z-index: 4;
+    transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1); /* matches FLING.ms in the script */
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stack:hover .card[data-depth="0"]:not(.flinging) {
+      --lift: 4px;
+      box-shadow:
+        0 2px 5px rgb(0 0 0 / 0.08),
+        0 14px 30px rgb(0 0 0 / 0.12);
+    }
+  }
+
+  .card :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card,
+    .card.flinging {
+      transition: opacity 200ms ease;
+    }
+  }
+</style>
+
+<script>
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const SWIPE_DISTANCE = 60; // px before a drag counts as a swipe
+  const SWIPE_VELOCITY = 0.45; // px/ms, so a quick flick also counts
+  const TAP_SLOP = 6;
+  const FLING = { x: 130, r: 9, ms: 260 }; // how far a tapped photo swings out before tucking behind
+
+  for (const stack of document.querySelectorAll<HTMLElement>("[data-stack]")) {
+    const cards = [...stack.querySelectorAll<HTMLElement>("[data-card]")];
+    const status = stack.querySelector<HTMLElement>("[data-status]");
+    const n = cards.length;
+    // order[0] is the index of the photo on top.
+    let order = cards.map((_, i) => i);
+    let busy = false;
+
+    const render = () => {
+      order.forEach((cardIndex, depth) => {
+        const card = cards[cardIndex];
+        card.dataset.depth = String(depth);
+        card.setAttribute("aria-hidden", depth === 0 ? "false" : "true");
+      });
+      const text = cards[order[0]].querySelector("img")?.alt ?? "";
+      if (status) status.textContent = `Photo ${order[0] + 1} of ${n}: ${text}`;
+    };
+
+    const resetDrag = (card: HTMLElement) => {
+      card.style.removeProperty("--drag-x");
+      card.style.removeProperty("--drag-r");
+    };
+
+    // Send the top card to the back. A tap swings it out in `dir` (-1 left, 1 right) first.
+    // A drag has already pulled it out, so it tucks straight behind from where it was let go:
+    // the transition always takes the same time, so the further it was dragged, the faster it travels.
+    const next = (dir = 1, dragged = false) => {
+      if (busy || n < 2) return;
+      const top = cards[order[0]];
+      const finish = () => {
+        top.classList.remove("flinging");
+        resetDrag(top);
+        order = [...order.slice(1), order[0]];
+        render();
+        busy = false;
+      };
+      if (dragged || reduceMotion.matches) return finish();
+      busy = true;
+      top.classList.add("flinging");
+      top.style.setProperty("--drag-x", `${dir * FLING.x}px`);
+      top.style.setProperty("--drag-r", `${dir * FLING.r}deg`);
+      window.setTimeout(finish, FLING.ms);
+    };
+
+    // Bring the back card to the top.
+    const prev = () => {
+      if (busy || n < 2) return;
+      order = [order[n - 1], ...order.slice(0, n - 1)];
+      render();
+    };
+
+    // --- Pointer: drag the top card sideways, release to fling or snap back; tap to advance.
+    let drag: { id: number; x0: number; y0: number; t0: number; dx: number; moved: boolean } | null = null;
+
+    stack.addEventListener("pointerdown", (e) => {
+      if (busy || e.button !== 0) return;
+      const top = cards[order[0]];
+      if (!(e.target instanceof Element) || !e.target.closest("[data-card]")) return;
+      drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), dx: 0, moved: false };
+      top.setPointerCapture(e.pointerId);
+    });
+
+    stack.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x0;
+      const dy = e.clientY - drag.y0;
+      if (!drag.moved) {
+        if (Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP) return;
+        drag.moved = true;
+        cards[order[0]].classList.add("dragging");
+      }
+      drag.dx = dx;
+      const top = cards[order[0]];
+      top.style.setProperty("--drag-x", `${dx}px`);
+      top.style.setProperty("--drag-r", `${dx / 14}deg`);
+    });
+
+    const endDrag = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { dx, moved, t0 } = drag;
+      drag = null;
+      const top = cards[order[0]];
+      top.classList.remove("dragging");
+      if (e.type === "pointercancel") return resetDrag(top);
+      if (!moved) return next(1);
+      const velocity = Math.abs(dx) / Math.max(1, performance.now() - t0);
+      if (Math.abs(dx) > SWIPE_DISTANCE || velocity > SWIPE_VELOCITY) next(Math.sign(dx) || 1, true);
+      else resetDrag(top);
+    };
+    stack.addEventListener("pointerup", endDrag);
+    stack.addEventListener("pointercancel", endDrag);
+    stack.addEventListener("dragstart", (e) => e.preventDefault());
+
+    // --- Keyboard
+    stack.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") next(1);
+      else if (e.key === "ArrowLeft") prev();
+      else if (e.key === "Enter" || e.key === " ") {
+        if (e.target !== stack) return;
+        next(1);
+      } else return;
+      e.preventDefault();
+    });
+
+    render();
+  }
+</script>

@@ -1,0 +1,636 @@
+---
+// What the Case Competitions row in Selected work opens to: a cover card for each deck, then the rest as a list.
+// A cover zooms up into a panel that scrolls through every slide. Esc, Close, or a click outside shrinks it back.
+// Slides load in the background (a few after the page loads, the rest once the row opens) so they're ready on open.
+import { Image } from "astro:assets";
+import type { Competition } from "../content/site";
+
+interface Props {
+  items: Competition[];
+}
+const { items } = Astro.props;
+const decks = items.filter((c) => c.deck);
+const rest = items.filter((c) => !c.deck);
+---
+
+<ul class="decks" role="list">
+  {
+    decks.map((c) => (
+      <li>
+        <button
+          class="deck"
+          type="button"
+          data-deck-open
+          data-slug={c.deck!.slug}
+          data-pages={c.deck!.pages}
+          data-name={c.fullName ?? c.name}
+        >
+          <span class="cover">
+            <Image src={c.deck!.cover} alt="" widths={[220, 440, 660]} sizes="(max-width: 640px) 78vw, 218px" />
+          </span>
+          <span class="t-strong name">{c.name}</span>
+          <span class="t-secondary c-muted">{c.sponsors}</span>
+          <span class="t-meta c-faint">
+            {c.result} · {c.year}
+          </span>
+          <span class="sr-only">. Opens the slides.</span>
+        </button>
+      </li>
+    ))
+  }
+</ul>
+
+<ul class="rows" role="list">
+  {
+    rest.map((c) => (
+      <li class="row comp">
+        <span class="t-strong">{c.name}</span>
+        <span class="t-meta c-faint">
+          {c.result} · {c.year}
+        </span>
+        <span class="sponsors t-secondary c-muted">{c.sponsors}</span>
+      </li>
+    ))
+  }
+</ul>
+
+<dialog class="viewer" data-viewer aria-labelledby="viewer-title">
+  <div class="scrim" data-viewer-scrim></div>
+  <div class="panel" data-viewer-panel>
+    <div class="top">
+      <p id="viewer-title" class="t-strong" data-viewer-title></p>
+      <span class="t-meta c-faint" data-viewer-count></span>
+      <a class="t-secondary c-muted" data-viewer-pdf target="_blank" rel="noopener">PDF ↗<span class="sr-only"> (opens in a new tab)</span></a>
+      <button class="t-secondary c-muted" type="button" data-viewer-close>Close</button>
+    </div>
+    <div class="slides" role="region" aria-label="Slides" tabindex="0" data-viewer-slides></div>
+  </div>
+</dialog>
+
+<style>
+  .decks {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    padding-top: 8px;
+  }
+  .deck {
+    position: relative; /* keeps the hidden screen-reader text inside the swipe row on phones */
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 8px;
+  }
+  .cover {
+    display: block;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 10px;
+    overflow: hidden;
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.06),
+      0 4px 14px rgb(0 0 0 / 0.07);
+    transition:
+      translate 200ms var(--ease-out),
+      box-shadow 200ms ease;
+  }
+  .cover :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .name {
+    margin-bottom: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .deck:hover .cover {
+      translate: 0 -3px;
+      box-shadow:
+        0 0 0 1px rgb(0 0 0 / 0.06),
+        0 10px 24px rgb(0 0 0 / 0.11);
+    }
+  }
+  .deck:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 4px;
+  }
+  /* Focus goes back to the cover after the slides close, without a ring. The next key press brings the ring back. */
+  .deck.quiet:focus-visible {
+    outline: none;
+  }
+
+  /* Tighter than the Selected work rows, so these read as part of Case Competitions. */
+  .rows {
+    margin-top: 12px;
+  }
+  .comp {
+    padding: 5px 0;
+  }
+  /* Name and result share a line; the sponsors sit under both. */
+  .comp {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 16px;
+    align-items: baseline;
+  }
+  .sponsors {
+    grid-column: 1 / 3;
+    text-wrap: pretty;
+  }
+
+  /* The dialog is a clear full-screen layer: the scrim dims the page and the panel sits in the middle. */
+  .viewer {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    overflow: hidden;
+  }
+  .viewer[open] {
+    display: grid;
+    place-items: center;
+  }
+  .viewer::backdrop {
+    background: transparent;
+  }
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: rgb(17 17 17 / 0.28);
+    backdrop-filter: blur(4px);
+  }
+  .panel {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr); /* stops 2400px-wide slides from stretching the panel */
+    width: min(920px, 100% - 48px);
+    height: min(900px, 100% - 64px);
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.08),
+      0 30px 80px rgb(0 0 0 / 0.22);
+    transform-origin: 0 0; /* the zoom maths in the script assumes this */
+  }
+  .top {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .top p {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .top a,
+  .top button {
+    padding: 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+    transition: color 150ms ease;
+  }
+  .top a:hover,
+  .top button:hover {
+    color: var(--text);
+  }
+  .top a:focus-visible,
+  .top button:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .slides {
+    position: relative; /* slide offsetTop is measured from here */
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    outline: none;
+  }
+  .slides:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--text);
+  }
+  /* The cover photo, laid over the slide while the panel zooms, so one blends into the other. */
+  .panel :global(.morph) {
+    position: absolute;
+    z-index: 1;
+    object-fit: cover;
+    pointer-events: none;
+  }
+  .slides :global(img) {
+    display: block;
+    flex: none;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    background: #f2f2f2;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cover {
+      transition: none;
+    }
+    .deck:hover .cover {
+      translate: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .decks {
+      display: flex;
+      gap: 14px;
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--gutter);
+      scrollbar-width: none;
+    }
+    .decks > li {
+      flex: 0 0 78%;
+      scroll-snap-align: start;
+    }
+    .panel {
+      width: calc(100% - 16px);
+      height: calc(100% - 24px);
+      border-radius: 12px;
+    }
+    .top {
+      gap: 14px;
+      padding: 12px 14px;
+    }
+    .slides {
+      gap: 10px;
+      padding: 10px;
+    }
+  }
+</style>
+
+<script>
+  import { animate, motionValue } from "motion";
+  import { scrimIn, scrimOut, viewerClose, viewerFade, viewerMorph, viewerOpen } from "../lib/motion";
+
+  // Must match the slide width in the CSS: 920px panel less 20px padding each side, or the phone panel less 36px.
+  const SIZES = "(max-width: 640px) calc(100vw - 36px), 880px";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const srcsetFor = (slug: string, n: number) =>
+    `/decks/${slug}/${pad(n)}-1200.webp 1200w, /decks/${slug}/${pad(n)}-2400.webp 2400w`;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+
+  const viewer = document.querySelector<HTMLDialogElement>("[data-viewer]");
+  const cards = [...document.querySelectorAll<HTMLButtonElement>("[data-deck-open]")];
+
+  if (viewer && cards.length) {
+    const panel = viewer.querySelector<HTMLElement>("[data-viewer-panel]")!;
+    const scrim = viewer.querySelector<HTMLElement>("[data-viewer-scrim]")!;
+    const list = viewer.querySelector<HTMLElement>("[data-viewer-slides]")!;
+    const title = viewer.querySelector<HTMLElement>("[data-viewer-title]")!;
+    const count = viewer.querySelector<HTMLElement>("[data-viewer-count]")!;
+    const pdf = viewer.querySelector<HTMLAnchorElement>("[data-viewer-pdf]")!;
+    const closeButton = viewer.querySelector<HTMLButtonElement>("[data-viewer-close]")!;
+    const pagesOf = (card: HTMLButtonElement) => Number(card.dataset.pages);
+
+    // Background loading. Detached images with the same srcset and sizes pick the same file the viewer
+    // will ask for, so opening a deck reads from the cache. Two at a time, low priority.
+    const queued = new Set<string>();
+    const queue: string[] = [];
+    let active = 0;
+    const pump = () => {
+      while (active < 2 && queue.length) {
+        active++;
+        const img = new Image();
+        let done = false;
+        const next = () => {
+          if (done) return;
+          done = true;
+          active--;
+          pump();
+        };
+        img.addEventListener("load", next);
+        img.addEventListener("error", next);
+        img.fetchPriority = "low";
+        img.sizes = SIZES;
+        img.srcset = queue.shift()!;
+      }
+    };
+    const enqueue = (srcset: string, first = false) => {
+      if (queued.has(srcset)) return;
+      queued.add(srcset);
+      if (first) queue.unshift(srcset);
+      else queue.push(srcset);
+    };
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    // Slide 1 of every deck, then slide 2 of every deck, and so on, up to `upTo`.
+    const warmAll = (upTo: number) => {
+      if (saveData) return;
+      const most = Math.min(upTo, Math.max(...cards.map(pagesOf)));
+      for (let n = 1; n <= most; n++) {
+        for (const card of cards) if (n <= pagesOf(card)) enqueue(srcsetFor(card.dataset.slug!, n));
+      }
+      pump();
+    };
+    // Jump one deck's opening slides to the front of the line, for a cover someone is about to click.
+    const warmDeck = (card: HTMLButtonElement) => {
+      if (saveData) return;
+      for (let n = Math.min(6, pagesOf(card)); n >= 1; n--) enqueue(srcsetFor(card.dataset.slug!, n), true);
+      pump();
+    };
+
+    const idle = (fn: () => void) =>
+      "requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500);
+    const afterLoad = () => idle(() => warmAll(2));
+    if (document.readyState === "complete") afterLoad();
+    else addEventListener("load", afterLoad, { once: true });
+    cards[0].closest("[data-opens]")?.querySelector(":scope > button")?.addEventListener("click", () => warmAll(Infinity));
+    for (const card of cards) {
+      card.addEventListener("pointerenter", () => warmDeck(card));
+      card.addEventListener("focus", () => warmDeck(card));
+    }
+
+    // Slide images are made once per deck and reused. Each gets its srcset when it nears the visible area.
+    const built = new Map<string, HTMLImageElement[]>();
+    const load = (img: HTMLImageElement) => {
+      if (!img.srcset) img.srcset = img.dataset.srcset!;
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          load(e.target as HTMLImageElement);
+          io.unobserve(e.target);
+        }
+      },
+      { root: list, rootMargin: "200% 0px" },
+    );
+    const slidesFor = (slug: string, pages: number) => {
+      let imgs = built.get(slug);
+      if (!imgs) {
+        imgs = Array.from({ length: pages }, (_, i) => {
+          const img = document.createElement("img");
+          img.width = 2400;
+          img.height = 1350;
+          img.alt = `Slide ${i + 1} of ${pages}`;
+          img.decoding = "async";
+          img.draggable = false;
+          img.sizes = SIZES;
+          img.dataset.srcset = srcsetFor(slug, i + 1);
+          return img;
+        });
+        built.set(slug, imgs);
+      }
+      return imgs;
+    };
+
+    // The counter follows the slide nearest the top of the panel.
+    let current = 0;
+    const slides = () => list.children as HTMLCollectionOf<HTMLElement>;
+    const update = () => {
+      const s = slides();
+      if (!s.length) return;
+      const step = s.length > 1 ? s[1].offsetTop - s[0].offsetTop : s[0].offsetHeight;
+      const atEnd = list.scrollTop >= list.scrollHeight - list.clientHeight - 2;
+      current = atEnd ? s.length - 1 : Math.min(s.length - 1, Math.max(0, Math.round(list.scrollTop / step)));
+      count.textContent = `${current + 1} / ${s.length}`;
+    };
+    let frame = 0;
+    list.addEventListener(
+      "scroll",
+      () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(update);
+      },
+      { passive: true },
+    );
+    const goTo = (i: number) => {
+      const s = slides();
+      const target = s[Math.min(s.length - 1, Math.max(0, i))];
+      list.scrollTo({ top: target.offsetTop - s[0].offsetTop, behavior: reduce.matches ? "auto" : "smooth" });
+    };
+
+    // The panel's zoom runs on Motion values, so closing mid-open reverses from wherever it is. Timings: lib/motion.ts.
+    const zx = motionValue(0);
+    const zy = motionValue(0);
+    const zs = motionValue(1);
+    const zo = motionValue(1);
+    const so = motionValue(1);
+    // How far the panel is cropped down to the one slide: 0 shows the whole panel, 1 only the slide.
+    // Cropping in step with the zoom means the panel lands exactly on the cover, with nothing hanging past it.
+    const zc = motionValue(0);
+    let crop = { top: 0, right: 0, bottom: 0, left: 0, radius: 0 };
+    // How far the slide has blended into the cover photo: 0 is the slide, 1 the cover. Both blur at the midpoint.
+    const zm = motionValue(0);
+    const morph = document.createElement("img");
+    morph.className = "morph";
+    morph.alt = "";
+    let morphSlide: HTMLElement | null = null;
+    const paintMorph = () => {
+      const m = zm.get();
+      if (!morphSlide || m === 0) {
+        morph.remove();
+        if (morphSlide) morphSlide.style.filter = "";
+        return;
+      }
+      if (!morph.isConnected) panel.append(morph);
+      const blur = m >= 1 ? 0 : viewerMorph.blur * Math.sin(Math.PI * m); // none at either end, most halfway
+      morph.style.opacity = String(m);
+      morph.style.filter = `blur(${blur}px)`;
+      morphSlide.style.filter = `blur(${blur}px)`;
+    };
+    // Lays the cover photo exactly over `slide`, inside the panel, ready to blend.
+    const morphOnto = (slide: HTMLElement, card: HTMLButtonElement) => {
+      morphSlide = slide;
+      morph.src = card.querySelector<HTMLImageElement>(".cover img")!.currentSrc;
+      Object.assign(morph.style, {
+        left: `${crop.left}px`,
+        top: `${crop.top}px`,
+        width: `${panel.offsetWidth - crop.left - crop.right}px`,
+        height: `${panel.offsetHeight - crop.top - crop.bottom}px`,
+        borderRadius: `${crop.radius}px`,
+      });
+    };
+    const SHADOW = 120; // px of room around the panel, so its shadow isn't cut off while the crop starts
+    const paintPanel = () => {
+      panel.style.transform = `translate(${zx.get()}px, ${zy.get()}px) scale(${zs.get()})`;
+      panel.style.opacity = String(zo.get());
+      const c = zc.get();
+      const at = (end: number) => -SHADOW + (end + SHADOW) * c;
+      panel.style.clipPath =
+        c > 0 ? `inset(${at(crop.top)}px ${at(crop.right)}px ${at(crop.bottom)}px ${at(crop.left)}px round ${crop.radius * c}px)` : "";
+    };
+    for (const v of [zx, zy, zs, zo, zc]) v.on("change", paintPanel);
+    zm.on("change", paintMorph);
+    so.on("change", () => (scrim.style.opacity = String(so.get())));
+    const values = [zx, zy, zs, zo, zc, zm, so];
+    const settle = () => {
+      values.forEach((v) => v.stop());
+      [zx, zy, zc, zm].forEach((v) => v.jump(0));
+      paintMorph();
+      morphSlide = null;
+      [zs, zo, so].forEach((v) => v.jump(1));
+      panel.style.transform = "";
+      panel.style.opacity = "";
+      panel.style.clipPath = "";
+      scrim.style.opacity = "";
+    };
+
+    // The zoom that puts `slide` exactly on `target`, worked out from the panel's untransformed layout so it's
+    // right even mid-animation. Needs transform-origin: 0 0 on the panel.
+    // Also sets `crop` to the slide's box inside the panel, rounded like the cover.
+    const zoomOnto = (slide: HTMLElement, target: DOMRect) => {
+      const p = panel.getBoundingClientRect();
+      const r = slide.getBoundingClientRect();
+      const now = zs.get();
+      const left = p.left - zx.get();
+      const top = p.top - zy.get();
+      const sl = (r.left - p.left) / now;
+      const st = (r.top - p.top) / now;
+      const sw = r.width / now;
+      const sh = r.height / now;
+      const s = target.width / sw;
+      crop = {
+        top: st,
+        left: sl,
+        right: panel.offsetWidth - sl - sw,
+        bottom: panel.offsetHeight - st - sh,
+        radius: COVER_RADIUS / s,
+      };
+      return { x: target.left - left - s * sl, y: target.top - top - s * st, s };
+    };
+    const COVER_RADIUS = 6; // .cover's border-radius
+    const coverOf = (card: HTMLButtonElement) => card.querySelector(".cover")!.getBoundingClientRect();
+
+    let opener: HTMLButtonElement | null = null;
+    let closing = false;
+
+    const open = (card: HTMLButtonElement) => {
+      const cover = coverOf(card); // before the scroll lock, which can shift the page
+      opener = card;
+      const imgs = slidesFor(card.dataset.slug!, pagesOf(card));
+      title.textContent = card.dataset.name!;
+      pdf.href = `/decks/${card.dataset.slug}.pdf`;
+      list.replaceChildren(...imgs);
+      imgs.slice(0, 2).forEach(load);
+      for (const img of imgs.slice(2)) if (!img.srcset) io.observe(img);
+
+      document.documentElement.style.overflow = "hidden";
+      settle();
+      viewer.showModal();
+      list.scrollTop = 0;
+      update();
+      list.focus({ preventScroll: true });
+
+      if (reduce.matches) {
+        zo.jump(0);
+        so.jump(0);
+        paintPanel();
+        animate(zo, 1, viewerFade);
+        animate(so, 1, viewerFade);
+        return;
+      }
+      const from = zoomOnto(imgs[0], cover);
+      morphOnto(imgs[0], card);
+      zx.jump(from.x);
+      zy.jump(from.y);
+      zs.jump(from.s);
+      zc.jump(1);
+      zm.jump(1);
+      zo.jump(0);
+      so.jump(0);
+      paintPanel();
+      const { duration, ease, fadeIn } = viewerOpen;
+      animate(zx, 0, { duration, ease });
+      animate(zy, 0, { duration, ease });
+      animate(zs, 1, { duration, ease });
+      animate(zc, 0, { duration, ease });
+      animate(zm, 0, { duration: duration * viewerMorph.openShare, ease: "easeInOut" });
+      animate(zo, 1, { duration: fadeIn, ease: "linear" });
+      animate(so, 1, scrimIn);
+    };
+
+    // Runs however the dialog closes, including a browser-forced Esc that skips the animation.
+    viewer.addEventListener("close", () => {
+      closing = false;
+      settle();
+      io.disconnect();
+      document.documentElement.style.overflow = "";
+      if (opener) {
+        const quiet = opener;
+        quiet.classList.add("quiet");
+        quiet.focus({ preventScroll: true });
+        const wake = () => quiet.classList.remove("quiet");
+        document.addEventListener("keydown", wake, { once: true });
+        quiet.addEventListener("blur", wake, { once: true });
+      }
+    });
+
+    const close = () => {
+      if (closing || !viewer.open) return;
+      closing = true;
+      opener?.classList.add("quiet"); // before the browser hands focus back, or the ring flashes for a frame
+      const slide = slides()[current];
+      if (reduce.matches) {
+        Promise.all([animate(zo, 0, viewerFade), animate(so, 0, viewerFade)]).then(() => closing && viewer.close());
+        return;
+      }
+      if (!opener || !slide) return viewer.close();
+      const to = zoomOnto(slide, coverOf(opener));
+      morphOnto(slide, opener);
+      const { duration, ease } = viewerClose;
+      // Stays solid while it shrinks and blends into the cover photo, so it lands as the cover itself and the
+      // dialog can simply close.
+      const shrink = [
+        animate(zx, to.x, { duration, ease }),
+        animate(zy, to.y, { duration, ease }),
+        animate(zs, to.s, { duration, ease }),
+        animate(zc, 1, { duration, ease }),
+        animate(zm, 1, { duration: duration * viewerMorph.closeShare, ease: "easeInOut" }),
+        animate(so, 0, scrimOut),
+      ];
+      Promise.all(shrink).then(() => closing && viewer.close());
+    };
+
+    for (const card of cards) card.addEventListener("click", () => open(card));
+    closeButton.addEventListener("click", close);
+    scrim.addEventListener("click", close);
+    viewer.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      close();
+    });
+    viewer.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        goTo(current + (e.key === "ArrowRight" ? 1 : -1));
+      }
+    });
+  }
+</script>

@@ -1,0 +1,183 @@
+---
+import Base from "../layouts/Base.astro";
+import CursorTag from "../components/CursorTag.astro";
+import IntroLink from "../components/IntroLink.astro";
+import LocalTime from "../components/LocalTime.astro";
+import PhotoStack from "../components/PhotoStack.astro";
+import ExperienceList from "../components/ExperienceList.astro";
+import WorkList from "../components/WorkList.astro";
+import Competitions from "../components/Competitions.astro";
+import SocialLinks from "../components/SocialLinks.astro";
+import StickerWall from "../components/StickerWall.astro";
+import { site } from "../content/site";
+---
+
+<Base>
+  <div class="column">
+    <header>
+      <div class="name">
+        <h1 class="t-name">{site.name}</h1>
+        <span class="degree" data-tag-center>
+          {
+            site.degree.map((d) => (
+              <a
+                href={d.href}
+                target="_blank"
+                rel="noopener"
+                aria-label={`${d.label}, computer science and business (opens in a new tab)`}
+                data-tag={d.tag}
+                data-tag-arrow="↗"
+                data-tag-above
+              >
+                <img src={d.logo.src} alt="" width={d.width} height={d.height} />
+              </a>
+            ))
+          }
+        </span>
+      </div>
+      <div><SocialLinks links={site.links} /></div>
+    </header>
+    <main>
+      <section class="intro">
+        <div>
+          {
+            site.intro.map((text, k) => (
+              <p class="t-body">
+                {/* Splitting on {phrase} leaves the phrases at the odd positions. A lone "and" between two
+                    links is a bridge: the cursor tag stays open while you cross it. */}
+                {text.split(/\{([^}]+)\}/).map((part, i) =>
+                  i % 2 ? (
+                    <IntroLink text={part} link={site.introLinks[part]} />
+                  ) : /^ \w{1,4} $/.test(part) ? (
+                    <span class="bridge" data-tag-bridge>{part}</span>
+                  ) : (
+                    part
+                  ),
+                )}
+              </p>
+            ))
+          }
+        </div>
+        <div><PhotoStack photos={site.photos} /></div>
+      </section>
+
+      <section aria-labelledby="experience">
+        <h2 id="experience" class="t-label c-faint">Experience</h2>
+        <ExperienceList jobs={site.experience} />
+      </section>
+
+      <section aria-labelledby="work">
+        <h2 id="work" class="t-label c-faint">Selected work</h2>
+        <WorkList items={site.work} fan={site.competitions.flatMap((c) => (c.deck ? [c.deck.cover] : []))}>
+          <Competitions items={site.competitions} />
+        </WorkList>
+      </section>
+
+      <section aria-labelledby="things">
+        <h2 id="things" class="t-label c-faint">Things I keep with me</h2>
+        <div><StickerWall stickers={site.stickers} /></div>
+      </section>
+    </main>
+
+    <footer>
+      <p class="t-meta c-faint">{site.location}</p>
+      <LocalTime timeZone={site.timeZone} />
+    </footer>
+  </div>
+  <CursorTag />
+</Base>
+
+<style>
+  .column {
+    width: min(var(--column), 100% - 2 * var(--gutter));
+    margin: 0 auto;
+    padding: 120px 0 120px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+  }
+  .degree {
+    display: flex;
+    margin-left: 6px;
+  }
+  /* Each mark is its own link. The padding meets in the middle, so there's no dead gap between them. */
+  .degree a {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 2.5px;
+  }
+  .degree a:first-child {
+    padding-left: 5px;
+  }
+  .degree a:last-child {
+    padding-right: 5px;
+  }
+  .degree img {
+    filter: grayscale(1);
+    opacity: 0.65;
+    transition:
+      filter 150ms ease,
+      opacity 150ms ease;
+  }
+  .degree a:focus-visible img {
+    filter: none;
+    opacity: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .degree a:hover img {
+      filter: none;
+      opacity: 1;
+    }
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 64px;
+  }
+
+  .intro {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    text-wrap: pretty;
+  }
+  .bridge {
+    padding-block: 4px;
+  }
+  .intro p + p {
+    margin-top: 16px;
+  }
+
+  section:has(.wall) h2 {
+    margin-bottom: 16px;
+  }
+
+  footer {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 64px;
+    padding-top: 16px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  @media (max-width: 640px) {
+    .column {
+      padding: 56px 0 72px;
+    }
+    main {
+      gap: 52px;
+    }
+    .intro {
+      flex-direction: column;
+      gap: 40px;
+    }
+  }
+</style>

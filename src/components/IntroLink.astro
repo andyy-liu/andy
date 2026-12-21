@@ -1,0 +1,56 @@
+---
+// A quietly underlined phrase in the intro. `#id` links jump to that row on this page;
+// anything else opens in a new tab. The cursor tag says which.
+import type { IntroLink } from "../content/site";
+
+interface Props {
+  text: string;
+  link: IntroLink;
+}
+const { text, link } = Astro.props;
+const jump = link.href.startsWith("#");
+---
+
+<a
+  href={link.href}
+  target={jump ? undefined : "_blank"}
+  rel={jump ? undefined : "noopener"}
+  data-jump={jump}
+  data-tag={link.tag}
+  data-tag-arrow={jump ? "↓" : "↗"}
+  data-tag-logo={link.logo?.src}
+  data-tag-above
+>{text}<span class="sr-only">{jump ? ` (see ${link.tag} below)` : ` (${link.tag}, opens in a new tab)`}</span></a>
+
+<style>
+  a {
+    padding-block: 4px; /* reaches the next line, so there's no gap to cross between links */
+    text-decoration: underline dotted var(--faint);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    transition: text-decoration-color 150ms ease;
+  }
+  @media (hover: hover) {
+    a:hover {
+      text-decoration-color: var(--text);
+    }
+  }
+</style>
+
+<script>
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-jump]")) {
+    link.addEventListener("click", (e) => {
+      const row = document.getElementById(link.hash.slice(1));
+      if (!row || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      row.dispatchEvent(new CustomEvent("reveal"));
+      row.scrollIntoView({ block: "center", behavior: reduceMotion.matches ? "auto" : "smooth" });
+      row.querySelector<HTMLElement>("button, a.row")?.focus({ preventScroll: true });
+      // Dim the neighbours for a moment so it's clear where you landed.
+      row.classList.add("spot");
+      window.setTimeout(() => row.classList.remove("spot"), 1500);
+    });
+  }
+</script>

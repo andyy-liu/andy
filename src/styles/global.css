@@ -1,0 +1,187 @@
+/* Tokens mirror the "Site" variables and text styles in the Figma file. */
+:root {
+  --bg: #fdfdfd;
+  --surface: #ffffff;
+  --text: #111111;
+  --muted: #636363;
+  --faint: #868686;
+  --hairline: #e8e8e8;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto,
+    "Helvetica Neue", sans-serif;
+
+  --column: 690px;
+  --gutter: 20px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: #e3defa;
+}
+
+/* Text styles */
+.t-name {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.t-body {
+  font-size: 16px;
+  line-height: 26px;
+}
+.t-strong {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.t-secondary {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+.t-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.t-meta {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.t-caption {
+  font-size: 13px;
+  line-height: 18px;
+  font-style: italic;
+  letter-spacing: 0;
+}
+
+.c-muted {
+  color: var(--muted);
+}
+.c-faint {
+  color: var(--faint);
+}
+
+/* Linked rows, shared by Experience and Selected work */
+.rows {
+  margin-top: 6px;
+}
+/* Set for a moment on the row a jump link lands on. */
+.rows > li {
+  transition: opacity 400ms ease;
+}
+.rows:has(> .spot) > li:not(.spot) {
+  opacity: 0.25;
+}
+.row {
+  display: flex;
+  padding: 12px 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Page load: the whole column fades in at once and comes into focus a little slower. */
+.column {
+  --ease-focus: cubic-bezier(0.2, 0, 0, 1);
+  animation:
+    enter-show 200ms var(--ease-focus) 20ms backwards,
+    enter-sharpen 420ms var(--ease-focus) 20ms backwards;
+}
+@keyframes enter-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes enter-sharpen {
+  from {
+    filter: blur(14px);
+  }
+}
+/* Reduced motion keeps a short fade with no blur. */
+@media (prefers-reduced-motion: reduce) {
+  .column {
+    animation: enter-show 200ms ease backwards;
+  }
+}

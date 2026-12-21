@@ -1,0 +1,199 @@
+---
+import { Image } from "astro:assets";
+import type { Job } from "../content/site";
+
+interface Props {
+  jobs: Job[];
+}
+const { jobs } = Astro.props;
+
+// "May – Aug " before 2026, or "Sep 2025 – Apr " when the job spans two years.
+const startOf = (a: Job["start"], b: Job["start"]) =>
+  `${a.month}${a.year === b.year ? "" : ` ${a.year}`} – ${b.month} `;
+const host = (href: string) => new URL(href).hostname.replace(/^www\./, "");
+---
+
+<ul class="rows" data-jobs>
+  {
+    jobs.map((j, k) => (
+      <li class="job" id={j.id} data-job>
+        <a class="logo" href={j.href} target="_blank" rel="noopener" data-tag={host(j.href)} data-tag-arrow="↗">
+          <Image src={j.logo} alt="" width={96} height={96} />
+          <span class="sr-only">{j.company} website (opens in a new tab)</span>
+        </a>
+        <button type="button" class="head" aria-expanded="false" aria-controls={`${j.id}-more`}>
+          <span class="top">
+            <span class="who">
+              <span class="t-strong">{j.company}</span>
+              <span class="t-secondary c-muted">{j.role}</span>
+            </span>
+            {/* Only the end shows at rest. It never moves; the start slides out from behind it. */}
+            <span class="date t-meta c-faint">
+              <span class="from">
+                <span>{j.end ? startOf(j.start, j.end) : `${j.start.month} ${j.start.year} – `}</span>
+              </span>
+              <span>{j.end ? j.end.year : "Present"}</span>
+            </span>
+          </span>
+          <span class="t-secondary c-muted">{j.about}</span>
+        </button>
+        <div class="more" id={`${j.id}-more`}>
+          <p class="t-secondary">
+            {j.did}
+            {j.cta?.href && (
+              <>
+                {" "}
+                <a class="cta" href={j.cta.href} target="_blank" rel="noopener" data-tag={host(j.cta.href)} data-tag-arrow="↗">
+                  {j.cta.text}
+                  <span class="sr-only"> (opens in a new tab)</span>
+                </a>
+              </>
+            )}
+          </p>
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .job {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    column-gap: 14px;
+  }
+  .logo {
+    align-self: start;
+    padding: 17px 0 12px;
+  }
+  .logo :global(img) {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+  }
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 0;
+    text-align: left;
+    letter-spacing: inherit;
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+  .date {
+    flex: none;
+    position: relative;
+    white-space: pre;
+  }
+  /* A window ending at the year's left edge. The text waits behind that edge, then slides out. */
+  .from {
+    position: absolute;
+    right: 100%;
+    top: 0;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(to left, transparent, #000 4px);
+  }
+  .from > span {
+    display: block;
+    translate: 100% 0;
+    opacity: 0;
+    transition:
+      translate 340ms var(--ease-out),
+      opacity 260ms ease;
+  }
+  .head:focus-visible .from > span,
+  [aria-expanded="true"] .from > span {
+    translate: 0 0;
+    opacity: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .job:hover .from > span {
+      translate: 0 0;
+      opacity: 1;
+    }
+  }
+
+  .more {
+    grid-column: 2;
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows 300ms var(--ease-out),
+      padding 300ms var(--ease-out),
+      visibility 0s 300ms;
+  }
+  /* Same dotted underline as the links in the intro. */
+  .cta {
+    white-space: nowrap; /* wraps as one piece rather than leaving a word behind */
+    text-decoration: underline dotted var(--faint);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    transition: text-decoration-color 150ms ease;
+  }
+  @media (hover: hover) {
+    .cta:hover {
+      text-decoration-color: var(--text);
+    }
+  }
+  .more > p {
+    min-height: 0;
+    max-width: 580px;
+    overflow: hidden;
+    line-height: 22px;
+    text-wrap: pretty;
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      opacity 180ms ease,
+      translate 300ms var(--ease-out);
+  }
+  [aria-expanded="true"] + .more {
+    grid-template-rows: 1fr;
+    padding-bottom: 12px;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  [aria-expanded="true"] + .more > p {
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 60ms, 0s;
+  }
+
+  /* Phones: the role gets its own line, leaving room for the full dates when open. */
+  @media (max-width: 640px) {
+    .who {
+      flex-direction: column;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .from > span,
+    .more,
+    .more > p {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  for (const job of document.querySelectorAll<HTMLElement>("[data-job]")) {
+    const head = job.querySelector<HTMLButtonElement>(".head")!;
+    const set = (open: boolean) => head.setAttribute("aria-expanded", String(open));
+    head.addEventListener("click", () => set(head.getAttribute("aria-expanded") !== "true"));
+    job.addEventListener("reveal", () => set(true)); // sent by IntroLink
+  }
+</script>

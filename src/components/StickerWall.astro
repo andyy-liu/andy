@@ -1,0 +1,410 @@
+---
+import { getImage, Image } from "astro:assets";
+import type { Sticker } from "../content/site";
+
+interface Props {
+  stickers: Sticker[];
+}
+const stickers = Astro.props.stickers.filter((s) => import.meta.env.DEV || !s.draft);
+
+// The wall is 2:1 at most, but shrinks to fit the stickers on it, so a short set doesn't leave a gap below.
+// Work in % of the wall's width: a sticker's top is y/2, and its height is its width times its shape.
+const shape = (s: Sticker) => {
+  if (s.image) return s.image.height / s.image.width;
+  const [, , w, h] = (s.art?.match(/viewBox="([^"]+)"/)?.[1] ?? "0 0 1 1").split(/\s+/).map(Number);
+  return h / w;
+};
+const tall = Math.min(50, Math.max(...stickers.map((s) => s.y / 2 + s.width * shape(s))) + 3);
+// A bigger copy of each photo sticker for the enlarged view, so it stays sharp at full size.
+const full = await Promise.all(stickers.map((s) => (s.image ? getImage({ src: s.image, width: 1440 }) : null)));
+---
+
+<div class="wall" data-wall style={`aspect-ratio: 100 / ${tall}`}>
+  {
+    stickers.map((s, k) => (
+      <button
+        type="button"
+        class="sticker"
+        data-sticker
+        data-full={full[k]?.src}
+        aria-label={`${s.caption}. Double-click for a closer look.`}
+        style={`left:${s.x}%;top:${((s.y / 2) * 100) / tall}%;width:${s.width}%;--r:${s.rotate}deg`}
+      >
+        <span class="art">
+          {s.image ? (
+            <Image src={s.image} alt="" widths={[200, 400]} sizes="200px" draggable="false" />
+          ) : (
+            <Fragment set:html={s.art} />
+          )}
+        </span>
+        <span class="caption t-caption c-muted" aria-hidden="true">
+          {s.caption}
+        </span>
+      </button>
+    ))
+  }
+</div>
+
+<dialog class="zoom" data-zoom aria-label="Sticker, enlarged">
+  <div class="zoom-scrim" data-zoom-scrim></div>
+  <figure class="zoom-card" data-zoom-card>
+    <div class="zoom-art" data-zoom-art></div>
+    <figcaption class="t-secondary c-muted" data-zoom-caption></figcaption>
+  </figure>
+</dialog>
+
+<style>
+  .wall {
+    position: relative;
+    width: 100%;
+  }
+
+  .sticker {
+    --r: 0deg;
+    --dx: 0px;
+    --dy: 0px;
+    --lift: 0px;
+    position: absolute;
+    display: block;
+    translate: var(--dx) calc(var(--dy) - var(--lift));
+    rotate: var(--r);
+    scale: 1;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.1)) drop-shadow(0 8px 9px rgb(0 0 0 / 0.08));
+    transition:
+      translate 220ms var(--ease-out),
+      rotate 220ms var(--ease-out),
+      scale 220ms var(--ease-out),
+      filter 220ms ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .sticker:focus-visible {
+    outline: none;
+  }
+  .art {
+    display: block;
+  }
+  .art :global(svg),
+  .art :global(img) {
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+  }
+
+  .caption {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    margin-top: 6px;
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50% -2px;
+    rotate: calc(var(--r) * -1);
+    transition:
+      opacity 160ms ease,
+      translate 200ms var(--ease-out);
+    pointer-events: none;
+  }
+
+  /* Lifted: hover (mouse), keyboard focus, or tapped (touch). */
+  .sticker.lifted,
+  .sticker:focus-visible {
+    --lift: 4px;
+    rotate: 0deg;
+    scale: 1.05;
+    z-index: 50;
+    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 14px 16px rgb(0 0 0 / 0.12));
+  }
+  .sticker.lifted .caption,
+  .sticker:focus-visible .caption {
+    opacity: 1;
+    translate: -50% 0;
+  }
+  .sticker:focus-visible .caption {
+    color: var(--text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sticker {
+      cursor: grab;
+    }
+    .sticker:hover {
+      --lift: 4px;
+      rotate: 0deg;
+      scale: 1.05;
+      filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 14px 16px rgb(0 0 0 / 0.12));
+    }
+    .sticker:hover .caption {
+      opacity: 1;
+      translate: -50% 0;
+    }
+  }
+
+  /* While dragging the sticker follows the pointer exactly. */
+  .sticker.dragging {
+    cursor: grabbing;
+    transition:
+      rotate 220ms var(--ease-out),
+      scale 220ms var(--ease-out),
+      filter 220ms ease;
+  }
+  .sticker.dragging .caption {
+    opacity: 0;
+  }
+
+  .sticker.wiggle {
+    animation: wiggle 420ms var(--ease-out);
+  }
+  @keyframes wiggle {
+    0% { transform: rotate(0deg); }
+    25% { transform: rotate(-6deg); }
+    50% { transform: rotate(5deg); }
+    75% { transform: rotate(-2deg); }
+    100% { transform: rotate(0deg); }
+  }
+
+  /* Double-click view: the sticker lifts off the wall and springs up to the middle of the screen. */
+  .zoom {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: hidden;
+  }
+  .zoom::backdrop {
+    background: transparent;
+  }
+  .zoom-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgb(250 250 250 / 0.82);
+    backdrop-filter: blur(6px);
+  }
+  .zoom-card {
+    position: fixed;
+    margin: 0;
+    cursor: zoom-out;
+    filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.08)) drop-shadow(0 30px 50px rgb(0 0 0 / 0.16));
+  }
+  .zoom-art :global(img),
+  .zoom-art :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .zoom-card figcaption {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    margin-top: 18px;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sticker {
+      transition: filter 160ms ease;
+    }
+    .sticker.wiggle {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { animate } from "motion";
+  import { stickerZoomIn, stickerZoomOut } from "../lib/motion";
+
+  const wall = document.querySelector<HTMLElement>("[data-wall]");
+  const DRAG_SLOP = 4;
+  const EDGE = 0.35; // a sticker may hang this fraction of itself past the wall
+  let z = 10;
+
+  if (wall) {
+    const stickers = [...wall.querySelectorAll<HTMLElement>("[data-sticker]")];
+    const offsets = new Map(stickers.map((s) => [s, { x: 0, y: 0 }]));
+
+    const setOffset = (s: HTMLElement, x: number, y: number) => {
+      offsets.set(s, { x, y });
+      s.style.setProperty("--dx", `${x}px`);
+      s.style.setProperty("--dy", `${y}px`);
+    };
+
+    // --- Enlarged view (double-click, double-tap, or Enter)
+    const zoom = document.querySelector<HTMLDialogElement>("[data-zoom]")!;
+    const card = zoom.querySelector<HTMLElement>("[data-zoom-card]")!;
+    const art = zoom.querySelector<HTMLElement>("[data-zoom-art]")!;
+    const caption = zoom.querySelector<HTMLElement>("[data-zoom-caption]")!;
+    const scrim = zoom.querySelector<HTMLElement>("[data-zoom-scrim]")!;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    let open: HTMLElement | null = null;
+    let closing = false;
+
+    // Where the card has to start (or end) so it sits exactly on the sticker on the wall.
+    const fromSticker = (s: HTMLElement) => {
+      const r = s.getBoundingClientRect(); // its centre doesn't change with rotation
+      const c = card.getBoundingClientRect();
+      const st = getComputedStyle(s);
+      return {
+        x: r.left + r.width / 2 - (c.left + c.width / 2),
+        y: r.top + r.height / 2 - (c.top + c.height / 2),
+        scale: (s.offsetWidth * (parseFloat(st.scale) || 1)) / card.offsetWidth,
+        rotate: parseFloat(st.rotate) || 0,
+      };
+    };
+
+    const enlarge = (s: HTMLElement) => {
+      if (open) return;
+      open = s;
+      untap();
+      const src = s.querySelector(".art")!;
+      if (s.dataset.full) {
+        const img = new Image();
+        img.src = s.dataset.full;
+        img.alt = "";
+        art.replaceChildren(img);
+      } else art.innerHTML = src.innerHTML;
+      caption.textContent = s.getAttribute("aria-label")!.replace(/\. Double-click.*$/, "");
+      zoom.setAttribute("aria-label", caption.textContent);
+      // Big but comfortably inside the screen, keeping the sticker's shape.
+      const ratio = s.offsetHeight / s.offsetWidth;
+      const w = Math.min(640, window.innerWidth * 0.82, (window.innerHeight * 0.68) / ratio);
+      Object.assign(card.style, {
+        width: `${w}px`,
+        left: `${(window.innerWidth - w) / 2}px`,
+        top: `${(window.innerHeight - w * ratio) / 2 - 14}px`,
+      });
+      zoom.showModal();
+      const from = fromSticker(s);
+      s.style.visibility = "hidden";
+      if (reduce.matches) {
+        animate(zoom, { opacity: [0, 1] }, { duration: 0.15 });
+        return;
+      }
+      animate(card, { x: [from.x, 0], y: [from.y, 0], scale: [from.scale, 1], rotate: [from.rotate, 0] }, stickerZoomIn);
+      animate(scrim, { opacity: [0, 1] }, { duration: 0.25, ease: "easeOut" });
+      animate(caption, { opacity: [0, 1] }, { duration: 0.2, delay: 0.18 });
+    };
+
+    const shrink = async () => {
+      if (!open || closing) return;
+      closing = true;
+      const s = open;
+      if (reduce.matches) await animate(zoom, { opacity: 0 }, { duration: 0.15 });
+      else {
+        // Back to the sticker's resting tilt and size.
+        const st = getComputedStyle(s);
+        const to = fromSticker(s);
+        to.rotate = parseFloat(st.getPropertyValue("--r")) || 0;
+        to.scale = s.offsetWidth / card.offsetWidth;
+        caption.style.opacity = "0";
+        await Promise.all([
+          animate(card, { x: to.x, y: to.y, scale: to.scale, rotate: to.rotate }, stickerZoomOut),
+          animate(scrim, { opacity: 0 }, { duration: 0.22, ease: "easeOut" }),
+        ]);
+      }
+      zoom.close();
+    };
+
+    zoom.addEventListener("close", () => {
+      if (open) open.style.visibility = "";
+      open?.focus({ preventScroll: true });
+      open = null;
+      closing = false;
+      card.style.transform = "";
+      zoom.style.opacity = "";
+      caption.style.opacity = "";
+    });
+    zoom.addEventListener("click", shrink);
+    zoom.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      shrink();
+    });
+
+    // Touch: tap wiggles and shows the caption. No dragging, so the page still scrolls.
+    let tapped: HTMLElement | null = null;
+    const untap = () => {
+      tapped?.classList.remove("lifted");
+      tapped = null;
+    };
+
+    for (const s of stickers) {
+      let drag: { id: number; x0: number; y0: number; ox: number; oy: number; moved: boolean } | null = null;
+      let dragged = false; // the last press moved the sticker, so it wasn't a click
+      let lastTap = 0;
+
+      s.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch" || e.button !== 0) return;
+        dragged = false;
+        const o = offsets.get(s)!;
+        drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, ox: o.x, oy: o.y, moved: false };
+        s.setPointerCapture(e.pointerId);
+        s.style.zIndex = String(++z);
+      });
+
+      s.addEventListener("pointermove", (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        let dx = e.clientX - drag.x0;
+        let dy = e.clientY - drag.y0;
+        if (!drag.moved) {
+          if (Math.hypot(dx, dy) < DRAG_SLOP) return;
+          drag.moved = true;
+          s.classList.add("dragging", "lifted");
+        }
+        // Keep it on the wall (give or take an edge).
+        const w = wall.getBoundingClientRect();
+        const home = { left: s.offsetLeft, top: s.offsetTop };
+        const mx = s.offsetWidth * EDGE;
+        const my = s.offsetHeight * EDGE;
+        const x = Math.min(Math.max(drag.ox + dx, -home.left - mx), w.width - home.left - s.offsetWidth + mx);
+        const y = Math.min(Math.max(drag.oy + dy, -home.top - my), w.height - home.top - s.offsetHeight + my);
+        setOffset(s, x, y);
+      });
+
+      const end = (e: PointerEvent) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        dragged = drag.moved;
+        drag = null;
+        s.classList.remove("dragging", "lifted");
+      };
+      s.addEventListener("pointerup", end);
+      s.addEventListener("pointercancel", end);
+
+      // Mouse: double-click for the enlarged view, unless the second press was a drag.
+      s.addEventListener("dblclick", () => {
+        if (!dragged) enlarge(s);
+      });
+
+      s.addEventListener("click", (e) => {
+        const type = (e as PointerEvent).pointerType;
+        if (type === "mouse") return;
+        // Keyboard (Enter/Space) opens the enlarged view straight away.
+        if (e.detail === 0) return enlarge(s);
+        // Touch: a second tap soon after the first opens it; one tap wiggles and shows the caption.
+        const now = performance.now();
+        if (tapped === s && now - lastTap < 350) return enlarge(s);
+        lastTap = now;
+        if (tapped && tapped !== s) untap();
+        tapped = s;
+        s.style.zIndex = String(++z);
+        s.classList.add("lifted");
+        // A tap mid-wiggle lets it finish rather than snapping back to the start.
+        s.classList.add("wiggle");
+      });
+      s.addEventListener("animationend", () => s.classList.remove("wiggle"));
+      s.addEventListener("dragstart", (e) => e.preventDefault());
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+      if (tapped && !(e.target instanceof Node && tapped.contains(e.target))) untap();
+    });
+  }
+</script>

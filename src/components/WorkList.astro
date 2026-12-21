@@ -1,0 +1,467 @@
+---
+import { Image } from "astro:assets";
+import type { Work } from "../content/site";
+
+interface Props {
+  items: Work[];
+  /** Covers that fan out in the hover card over the row that opens (Case Competitions). */
+  fan?: ImageMetadata[];
+}
+const { fan = [] } = Astro.props;
+const items = Astro.props.items.filter((w) => import.meta.env.DEV || !w.draft);
+const shots = items.filter((w) => w.href && (w.preview || w.tint));
+---
+
+<ul class="rows" data-work>
+  {
+    items.map((w, k) => {
+      const Tag = w.href ? "a" : "div";
+      const external = w.href?.startsWith("http");
+      const shot = shots.indexOf(w);
+      if (w.opens)
+        return (
+          <li id={w.id}  data-opens>
+            <button
+              type="button"
+              class="row work"
+              aria-expanded="false"
+              aria-controls={`${w.id}-more`}
+              data-preview={fan.length ? "fan" : undefined}
+            >
+              <span class="t-strong">{w.title}</span>
+              <span class="desc t-secondary c-muted">{w.description}</span>
+              <span class="t-meta c-faint">{w.year}</span>
+            </button>
+            <div class="more" id={`${w.id}-more`}>
+              <div class="inner">
+                <slot />
+              </div>
+            </div>
+          </li>
+        );
+      return (
+        <li id={w.id} class:list={[w.draft && "draft"]}>
+          <Tag
+            class="row work"
+            href={w.href}
+            target={external ? "_blank" : undefined}
+            rel={external ? "noopener" : undefined}
+            data-preview={shot >= 0 ? shot : undefined}
+          >
+            <span class="t-strong">{w.title}</span>
+            <span class="desc t-secondary c-muted">{w.description}</span>
+            <span class="t-meta c-faint">{w.year}</span>
+            {external && <span class="sr-only">(opens in a new tab)</span>}
+          </Tag>
+        </li>
+      );
+    })
+  }
+</ul>
+
+<!-- One floating card that follows the cursor. Mouse and keyboard only. It has two faces: a polaroid holding every
+     screenshot as a vertical reel, and a fan of competition covers for the row that opens. -->
+<div class="preview" data-preview-card aria-hidden="true">
+  <div class="frame">
+    <div class="window">
+      <div class="reel">
+        {
+          shots.map((w) => (
+            <div class="shot" style={w.tint && `background:linear-gradient(135deg, ${w.tint[0]}, ${w.tint[1]})`}>
+              {w.preview && <Image src={w.preview} alt="" widths={[264, 528, 792]} sizes="268px" loading="eager" />}
+            </div>
+          ))
+        }
+      </div>
+    </div>
+    <p class="bar c-muted"><span>Open in new tab</span><span>↗</span></p>
+  </div>
+  {
+    fan.length > 0 && (
+      <div class="fan">
+        {fan.map((img, i) => {
+          const k = i - (fan.length - 1) / 2;
+          return (
+            <div class="fan-card" style={`--k: ${k}; --a: ${Math.abs(k)}; z-index: ${fan.length - Math.abs(k)}`}>
+              {/* Same widths and sizes as the cover cards in Competitions, so the browser reuses those files. */}
+              <Image src={img} alt="" widths={[220, 440, 660]} sizes="218px" loading="eager" />
+            </div>
+          );
+        })}
+      </div>
+    )
+  }
+</div>
+
+<style>
+  .draft {
+    opacity: 0.35;
+  }
+  /* Title and year share a line; the description runs the full width under both. */
+  .work {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 16px;
+    align-items: baseline;
+  }
+  .desc {
+    grid-area: 2 / 1 / 3 / 3;
+    text-wrap: pretty;
+  }
+  button.work {
+    width: 100%;
+    text-align: left;
+    letter-spacing: inherit;
+  }
+
+  /* A row that opens in place, the same way Experience rows do. It holds far more than an
+     Experience row, so it takes longer to cover the extra height at a similar speed. */
+  .more {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows 460ms var(--ease-out),
+      visibility 0s 460ms;
+  }
+  .inner {
+    min-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      opacity 220ms ease,
+      translate 460ms var(--ease-out);
+  }
+  /* Once fully open, let card shadows and the phone swipe row spill past the edges. */
+  .inner.settled {
+    overflow: visible;
+  }
+  [aria-expanded="true"] + .more {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  [aria-expanded="true"] + .more > .inner {
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 60ms, 0s;
+  }
+
+  /* JS drives position and tilt (translate/rotate); CSS handles the pop in and the reel. */
+  .preview {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 10;
+    display: grid;
+    width: 280px;
+    pointer-events: none;
+    will-change: translate, rotate;
+  }
+  .frame,
+  .fan {
+    grid-area: 1 / 1;
+  }
+  .frame {
+    padding: 6px 6px 0;
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.06),
+      0 4px 10px rgb(0 0 0 / 0.05),
+      0 18px 44px rgb(0 0 0 / 0.14);
+    opacity: 0;
+    scale: 0.9;
+    transform-origin: 50% 100%;
+    transition:
+      opacity 140ms ease,
+      scale 200ms ease;
+  }
+  .preview.on:not(.is-fan) .frame {
+    opacity: 1;
+    scale: 1;
+    transition:
+      opacity 140ms ease,
+      scale 250ms cubic-bezier(0.34, 1.15, 0.64, 1);
+  }
+  .preview.below .frame {
+    transform-origin: 50% 0%;
+  }
+
+  /* The fan sits on the same edge of the card as the row, so it hugs the row like the polaroid does.
+     Cards start stacked and spread out; the middle one stays on top. */
+  .fan {
+    position: relative;
+    align-self: end;
+    height: 132px;
+  }
+  .preview.below .fan {
+    align-self: start;
+  }
+  .fan-card {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    width: 176px;
+    margin-left: -88px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.06),
+      0 4px 10px rgb(0 0 0 / 0.05),
+      0 14px 32px rgb(0 0 0 / 0.14);
+    opacity: 0;
+    scale: 0.9;
+    transform-origin: 50% 100%;
+    transition:
+      opacity 140ms ease,
+      scale 200ms ease,
+      translate 200ms ease,
+      rotate 200ms ease;
+  }
+  .preview.below .fan-card {
+    top: 8px;
+    bottom: auto;
+    transform-origin: 50% 0%;
+  }
+  /* Same 16:10 as the screenshot window in the polaroid. */
+  .fan-card :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  .preview.on.is-fan .fan-card {
+    opacity: 1;
+    scale: 1;
+    translate: calc(var(--k) * 84px) calc(var(--a) * 9px);
+    rotate: calc(var(--k) * 7deg);
+    transition:
+      opacity 140ms ease,
+      scale 250ms cubic-bezier(0.34, 1.15, 0.64, 1),
+      translate 300ms cubic-bezier(0.34, 1.15, 0.64, 1),
+      rotate 300ms cubic-bezier(0.34, 1.15, 0.64, 1);
+    transition-delay: calc(var(--a) * 40ms);
+  }
+  .preview.below.on.is-fan .fan-card {
+    translate: calc(var(--k) * 84px) calc(var(--a) * -9px);
+    rotate: calc(var(--k) * -7deg);
+  }
+  .window {
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: 7px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05);
+  }
+  .bar {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 6px 9px;
+    font-size: 13px;
+    line-height: 18px;
+    letter-spacing: 0;
+  }
+  .reel {
+    height: 100%;
+    translate: 0 calc(var(--shot, 0) * -100%);
+    transition: translate 280ms var(--ease-out); /* the blur (reelSwitch in lib/motion.ts) ends well before this */
+  }
+  .shot {
+    height: 100%;
+  }
+  .shot :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: left top;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .more,
+    .inner {
+      transition: none;
+    }
+    .frame,
+    .preview.on:not(.is-fan) .frame,
+    .fan-card,
+    .preview.on.is-fan .fan-card {
+      scale: 1;
+      transition: opacity 140ms ease;
+    }
+    .fan-card {
+      translate: calc(var(--k) * 84px) calc(var(--a) * 9px);
+      rotate: calc(var(--k) * 7deg);
+    }
+    .reel {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { animate, motionValue, springValue } from "motion";
+  import { fanLean, fanSpring, leanSpring, previewLean, previewSpring, reelSwitch } from "../lib/motion";
+
+  for (const item of document.querySelectorAll<HTMLElement>("[data-opens]")) {
+    const head = item.querySelector<HTMLButtonElement>("button")!;
+    const more = item.querySelector<HTMLElement>(".more")!;
+    const inner = item.querySelector<HTMLElement>(".inner")!;
+    head.addEventListener("click", () => {
+      const open = head.getAttribute("aria-expanded") !== "true";
+      head.setAttribute("aria-expanded", String(open));
+      inner.classList.remove("settled");
+      // Without motion there's no transition to wait for.
+      if (open && matchMedia("(prefers-reduced-motion: reduce)").matches) inner.classList.add("settled");
+    });
+    more.addEventListener("transitionend", (e) => {
+      if (e.target === more && e.propertyName === "grid-template-rows" && head.getAttribute("aria-expanded") === "true")
+        inner.classList.add("settled");
+    });
+  }
+
+  const list = document.querySelector<HTMLElement>("[data-work]");
+  const card = document.querySelector<HTMLElement>("[data-preview-card]");
+  const reel = card?.querySelector<HTMLElement>(".reel");
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  if (list && card && reel) {
+    const GAP = 4;
+    const EDGE = 16;
+    const INSET = 1 / 5; // the card stops following in the outer fifths of the row
+    let visible = false;
+    let face: "frame" | "fan" | null = null;
+    let reelBlur: Animation | null = null;
+
+    // The card trails the cursor on a spring and leans into sideways movement. Springs and lean are in lib/motion.ts.
+    const x = motionValue(0);
+    const y = motionValue(0);
+    // The lean is worked out from speed, which can change a lot from one frame to the next.
+    // `tilt` follows it on its own soft spring, so the card eases into and out of a lean instead of snapping.
+    const lean = motionValue(0);
+    const tilt = springValue(lean, leanSpring);
+    const updateLean = () => {
+      const l = face === "fan" ? fanLean : previewLean;
+      // At rest the last measured speed can linger, so only lean while the spring is moving.
+      const speed = x.isAnimating() ? x.getVelocity() : 0;
+      lean.set(reduceMotion.matches ? 0 : Math.max(-l.max, Math.min(l.max, speed * l.perSpeed)));
+    };
+    const paint = () => {
+      card.style.translate = `${x.get()}px ${y.get()}px`;
+      card.style.rotate = `${tilt.get()}deg`;
+    };
+    x.on("change", () => {
+      updateLean();
+      paint();
+    });
+    y.on("change", paint);
+    tilt.on("change", paint);
+    x.on("animationComplete", updateLean);
+
+    const moveTo = (tx: number, ty: number, jump: boolean) => {
+      tx = Math.max(EDGE, Math.min(tx, window.innerWidth - card.offsetWidth - EDGE));
+      if (jump || reduceMotion.matches) {
+        x.jump(tx);
+        y.jump(ty);
+        lean.jump(0);
+        tilt.jump(0);
+        paint();
+        return;
+      }
+      const spring = face === "fan" ? fanSpring : previewSpring;
+      animate(x, tx, spring);
+      animate(y, ty, spring);
+    };
+
+    const show = (row: HTMLElement) => {
+      const fan = row.dataset.preview === "fan";
+      card.classList.toggle("is-fan", fan);
+      if (!fan) {
+        // Polaroid appearing fresh: start on the right screenshot. Moving between rows: slide the reel.
+        const fresh = face !== "frame";
+        const shot = row.dataset.preview ?? "0";
+        const switching = !fresh && shot !== reel.style.getPropertyValue("--shot");
+        if (fresh) reel.style.transition = "none";
+        reel.style.setProperty("--shot", shot);
+        if (fresh) {
+          void reel.offsetHeight;
+          reel.style.transition = "";
+        }
+        // A short blur while the reel slides, so the switch reads as one quick motion rather than a hard push.
+        if (switching && !reduceMotion.matches) {
+          reelBlur?.cancel();
+          reelBlur = reel.animate(
+            [{ filter: "blur(0px)" }, { filter: `blur(${reelSwitch.blur}px)`, offset: 0.25 }, { filter: "blur(0px)" }],
+            { duration: reelSwitch.ms, easing: "linear" },
+          );
+        }
+      }
+      face = fan ? "fan" : "frame";
+      card.classList.add("on");
+      visible = true;
+    };
+    const hide = () => {
+      visible = false;
+      face = null;
+      card.classList.remove("on");
+    };
+    // An open row already shows its covers, so it gets no hover card.
+    const previewRow = (el: Element | null) => {
+      const row = el?.closest<HTMLElement>("[data-preview]");
+      return row && row.getAttribute("aria-expanded") !== "true" ? row : null;
+    };
+
+    // Centred on the cursor, sitting on top of the row (or under it when there's no room above).
+    const place = (row: HTMLElement, cx: number, jump: boolean) => {
+      const r = row.getBoundingClientRect();
+      const anchor = Math.max(r.left + r.width * INSET, Math.min(cx, r.right - r.width * INSET));
+      const above = r.top - card.offsetHeight - GAP;
+      const below = above < EDGE;
+      card.classList.toggle("below", below);
+      moveTo(anchor - card.offsetWidth / 2, below ? r.bottom + GAP : above, jump);
+    };
+
+    let cursor: { x: number; y: number } | null = null;
+    const track = (under: Element | null) => {
+      const row = previewRow(under);
+      if (!row || !cursor) return hide();
+      const jump = !visible;
+      show(row);
+      place(row, cursor.x, jump);
+    };
+    list.addEventListener("pointermove", (e) => {
+      if (!finePointer.matches || e.pointerType !== "mouse") return;
+      cursor = { x: e.clientX, y: e.clientY };
+      track(e.target as Element);
+    });
+    // Opening or closing a row changes whether it gets a card. The row's own click handler has already run.
+    list.addEventListener("click", (e) => {
+      if (cursor) track(e.target as Element);
+      else if (visible && !previewRow(e.target as Element)) hide();
+    });
+    list.addEventListener("pointerleave", () => {
+      cursor = null;
+      hide();
+    });
+
+    list.addEventListener("focusin", (e) => {
+      const row = previewRow(e.target as Element);
+      if (!row || !row.matches(":focus-visible")) return;
+      const r = row.getBoundingClientRect();
+      const jump = !visible;
+      show(row);
+      place(row, r.left + r.width / 2, jump);
+    });
+    list.addEventListener("focusout", hide);
+    // Scrolling moves rows under a still cursor, so look again at what it's over.
+    window.addEventListener(
+      "scroll",
+      () => (cursor ? track(document.elementFromPoint(cursor.x, cursor.y)) : visible && hide()),
+      { passive: true },
+    );
+  }
+</script>

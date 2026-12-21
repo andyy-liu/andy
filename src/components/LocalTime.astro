@@ -1,0 +1,23 @@
+---
+// The time where Andy is, not where the visitor is.
+interface Props {
+  timeZone: string;
+}
+const { timeZone } = Astro.props;
+---
+
+<p class="t-meta c-faint"><span class="sr-only">Local time: </span><time data-local-time={timeZone}></time></p>
+
+<script>
+  const el = document.querySelector<HTMLTimeElement>("[data-local-time]")!;
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone: el.dataset.localTime,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const tick = () => {
+    el.textContent = format.format(new Date());
+    window.setTimeout(tick, 60_000 - (Date.now() % 60_000)); // next change of minute
+  };
+  tick();
+</script>

@@ -1,0 +1,57 @@
+---
+import type { SocialLink } from "../content/site";
+import Email from "../assets/icons/email.svg";
+import GitHub from "../assets/icons/github.svg";
+import LinkedIn from "../assets/icons/linkedin.svg";
+
+interface Props {
+  links: SocialLink[];
+}
+const { links } = Astro.props;
+const icons = { email: Email, linkedin: LinkedIn, github: GitHub };
+---
+
+<ul>
+  {
+    links.map((l) => {
+      const Icon = icons[l.icon];
+      const external = l.href.startsWith("http");
+      return (
+        <li>
+          <a
+            href={l.href}
+            aria-label={external ? `${l.label} (opens in a new tab)` : l.label}
+            target={external ? "_blank" : undefined}
+            rel={external ? "noopener" : undefined}
+          >
+            <Icon aria-hidden="true" />
+          </a>
+        </li>
+      );
+    })
+  }
+</ul>
+
+<style>
+  ul {
+    flex: none;
+    display: flex;
+    /* Padding makes a 36px target; the margin lines the last icon up with the column edge. */
+    margin-right: -10px;
+  }
+  a {
+    display: block;
+    padding: 8px;
+    color: var(--muted);
+    transition: color 150ms ease;
+  }
+  a:focus-visible {
+    outline-offset: -2px;
+    border-radius: 8px;
+  }
+  @media (hover: hover) {
+    a:hover {
+      color: var(--text);
+    }
+  }
+</style>
