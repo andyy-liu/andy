@@ -8,7 +8,7 @@ npm run dev      # http://localhost:4321
 npm run build    # static site in dist/
 ```
 
-Cloudflare builds and deploys the site on every push to `main` (build command `npm run build`, output folder `dist`, Node version from `.node-version`).
+Cloudflare Workers Builds runs `npm run build` and then `npx wrangler deploy` on pushes to `main`. The `personal-website` Worker serves the static files in `dist` as configured in `wrangler.jsonc`. To check the deployment locally, run `npm run build` followed by `npx wrangler deploy --dry-run`.
 
 ## Editing
 
