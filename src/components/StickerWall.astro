@@ -1,11 +1,8 @@
 ---
 import { getImage, Image } from "astro:assets";
-import type { Sticker } from "../content/site";
+import { stickers as items, type Sticker } from "../content/stickers";
 
-interface Props {
-  stickers: Sticker[];
-}
-const stickers = Astro.props.stickers.filter((s) => import.meta.env.DEV || !s.draft);
+const stickers = items.filter((s) => import.meta.env.DEV || !s.draft);
 
 // The wall is 2:1 at most, but shrinks to fit the stickers on it, so a short set doesn't leave a gap below.
 // Work in % of the wall's width: a sticker's top is y/2, and its height is its width times its shape.

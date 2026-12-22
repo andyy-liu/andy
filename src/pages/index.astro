@@ -8,8 +8,9 @@ import ExperienceList from "../components/ExperienceList.astro";
 import WorkList from "../components/WorkList.astro";
 import Competitions from "../components/Competitions.astro";
 import SocialLinks from "../components/SocialLinks.astro";
-import StickerWall from "../components/StickerWall.astro";
 import { site } from "../content/site";
+
+const StickerWall = import.meta.env.DEV ? (await import("../components/StickerWall.astro")).default : null;
 ---
 
 <Base>
@@ -73,10 +74,14 @@ import { site } from "../content/site";
         </WorkList>
       </section>
 
-      <section aria-labelledby="things">
-        <h2 id="things" class="t-label c-faint">Things I keep with me</h2>
-        <div><StickerWall stickers={site.stickers} /></div>
-      </section>
+      {
+        StickerWall && (
+          <section aria-labelledby="things">
+            <h2 id="things" class="t-label c-faint">Things I keep with me</h2>
+            <div><StickerWall /></div>
+          </section>
+        )
+      }
     </main>
 
     <footer>

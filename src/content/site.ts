@@ -1,6 +1,5 @@
 // Everything the homepage says lives in this file. Edit text here, not in the components.
 import type { ImageMetadata } from "astro";
-import { stickerArt } from "./sticker-art";
 import openaiLogo from "../assets/logos/openai.png";
 import boostedLogo from "../assets/logos/boosted.png";
 import boostedWhite from "../assets/logos/boosted-white.svg";
@@ -17,9 +16,6 @@ import shanghai from "../assets/photos/shanghai.jpg";
 import agenticCommerceCover from "../assets/covers/agentic-commerce.png";
 import banxxCover from "../assets/covers/banxx.png";
 import foundersCover from "../assets/covers/founders-payment-network.png";
-import owala from "../assets/stickers/owala.png";
-import macbook from "../assets/stickers/macbook-pro-hd.png";
-import keyboard from "../assets/stickers/zoom65-hd.png";
 import redditShot from "../assets/previews/reddit-thread-navigator.png";
 
 export type Photo = {
@@ -73,21 +69,6 @@ export type Competition = {
   year: string;
   /** Made by `npm run deck -- deck.pdf <slug>`, which prints `pages`. */
   deck?: { slug: string; pages: number; cover: ImageMetadata };
-};
-
-export type Sticker = {
-  id: string;
-  caption: string;
-  /** Cut-out photo on a transparent background (src/assets/stickers). Until then `art` is drawn. */
-  image?: ImageMetadata;
-  art?: string;
-  /** Position on the wall, as a % of the wall's width/height, plus rotation in degrees. */
-  x: number;
-  y: number;
-  width: number;
-  rotate: number;
-  /** Drafts show only on the local dev server, not on the live site. */
-  draft?: boolean;
 };
 
 /** `href` is a URL, or `#id` of a job or work item. `logo` is a light one, shown on the dark tag. */
@@ -239,16 +220,6 @@ export const site = {
     { name: "Aspire Case Competition", sponsors: "Accenture", result: "1st place", year: "2024" },
     { name: "Product Design Sprint", sponsors: "Telus", result: "Finalist", year: "2025" },
   ] satisfies Competition[],
-
-  stickers: [
-    { id: "macbook", caption: "M5 MacBook Pro", image: macbook, x: 1.5, y: 8, width: 29, rotate: -4 },
-    { id: "bottle", caption: "Owala Sway, 30 oz", image: owala, x: 36.5, y: 2, width: 12.5, rotate: 7 },
-    { id: "keyboard", caption: "Zoom65 V2, Botanical keycaps", image: keyboard, x: 55, y: 6, width: 36, rotate: 4 },
-    { id: "eightball", caption: "billiards", art: stickerArt.eightball, x: 23, y: 58, width: 15, rotate: 0, draft: true },
-    { id: "notebook", caption: "notebook", art: stickerArt.notebook, x: 4, y: 54, width: 14.5, rotate: -6, draft: true },
-    { id: "headphones", caption: "headphones", art: stickerArt.headphones, x: 49, y: 39, width: 25, rotate: -6, draft: true },
-    { id: "frisbee", caption: "ultimate disc", art: stickerArt.frisbee, x: 77, y: 51, width: 19.6, rotate: 0, draft: true },
-  ] satisfies Sticker[],
 
   location: "London, Ontario",
   timeZone: "America/Toronto",

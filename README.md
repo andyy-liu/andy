@@ -16,12 +16,12 @@ Cloudflare Workers Builds runs `npm run build` and then `npx wrangler deploy` on
 - **Intro links:** wrap a phrase in `{braces}` in `intro` and add it to `introLinks`. `#id` jumps to that row; a URL opens in a new tab.
 - **Schools:** the Western and Ivey marks beside the name are `degree`. Each links to its own school, and they share one tag centred over both.
 - **Experience:** `about` is the line everyone sees, `did` is the paragraph that opens on click. The logo (`src/assets/logos/`) links to the site.
-- **Drafts:** a `work` item or sticker with `draft: true` shows in `npm run dev` and is left out of the build. A draft work item shows faded.
+- **Drafts:** a `work` item with `draft: true` appears faded in `npm run dev` and is left out of the build. The entire “Things I keep with me” section is dev-only, including all stickers.
 - **Photos:** put files in `src/assets/photos/`, import them in `site.ts`, and add them to `photos`. The first one starts on top. All show at 3:4, so other shapes are cropped from the centre, and Astro resizes them.
 - **Hover screenshots:** same, in `src/assets/previews/`, set `preview` on the work item.
 - **Motion:** the hover card, the fan of covers, the cursor tag and the slide viewer's zoom run on [Motion](https://motion.dev). Their springs, lean and timings are all in `src/lib/motion.ts`. CSS transitions and the page-load blur (`.column` in `global.css`) stay in CSS.
 - **Case competitions:** `npm run deck -- ~/Downloads/deck.pdf banxx` turns a deck PDF into sharp slide images at two widths and a cover (needs `brew install poppler`). The cover comes from slide 1, or pass a page number after the name. To use your own cover, put a 16:9 image at `src/assets/covers/<name>.png` first; the script leaves it alone unless you pass a page number. Then add `deck` to that competition in `site.ts` with the `pages` it prints. Competitions without a deck show as a plain row. Give a competition a `fullName` to show a longer name in the slide viewer than fits on its card. They all live inside the Case Competitions row in Selected work, which opens in place.
-- **Stickers:** `npm run sticker -- ~/Desktop/photo.jpg keyboard` cuts the object out of any photo, adds the white edge and saves `src/assets/stickers/keyboard.png` (macOS 14+). Import it in `site.ts` and set `image` on the sticker. Position is `x`/`y`/`width` as % of the wall. The wall shrinks to fit the stickers that are showing.
+- **Stickers:** `npm run sticker -- ~/Desktop/photo.jpg keyboard` cuts the object out of any photo, adds the white edge and saves `src/assets/stickers/keyboard.png` (macOS 14+). Import it in `src/content/stickers.ts` and set `image` on the sticker. Position is `x`/`y`/`width` as % of the wall. The wall shrinks to fit the stickers that are showing.
 - **Colors/type:** `src/styles/global.css` (mirrors the Figma variables and text styles).
 
 ## Pieces
