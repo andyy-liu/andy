@@ -1,4 +1,4 @@
-# andyliu.ca
+# andy
 
 Personal site. Astro, static output, plain CSS. Design lives in the Figma file "Andy Liu — Personal Site".
 
